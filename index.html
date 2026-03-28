@@ -1,0 +1,241 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <title>AI Resume Analyzer</title>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+    <!-- Font -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;600&display=swap" rel="stylesheet">
+
+    <style>
+        body {
+            margin: 0;
+            font-family: 'Inter', sans-serif;
+            background: linear-gradient(135deg, #0f172a, #1e293b);
+            color: white;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            height: 100vh;
+        }
+
+        .card {
+            background: #111827;
+            padding: 30px;
+            border-radius: 16px;
+            width: 450px;
+            box-shadow: 0 20px 40px rgba(0,0,0,0.4);
+
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+        }
+
+        h1 {
+            margin-bottom: 10px;
+            font-weight: 600;
+        }
+
+        p {
+            color: #9ca3af;
+            font-size: 14px;
+            text-align: center;
+        }
+
+        .upload-area {
+            margin-top: 20px;
+            border: 2px dashed #374151;
+            padding: 30px;
+            border-radius: 12px;
+            cursor: pointer;
+            transition: 0.3s;
+            width: 100%;
+            text-align: center;
+        }
+
+        .upload-area:hover {
+            border-color: #6366f1;
+            background: #1f2937;
+        }
+
+        input {
+            display: none;
+        }
+
+        textarea {
+            width: 100%;
+            margin-top: 15px;
+            padding: 10px;
+            border-radius: 8px;
+            border: none;
+            background: #1f2937;
+            color: white;
+            resize: none;
+            height: 80px;
+            font-size: 13px;
+        }
+
+        .btn {
+            margin-top: 20px;
+            background: #6366f1;
+            border: none;
+            padding: 12px;
+            border-radius: 8px;
+            color: white;
+            font-size: 15px;
+            cursor: pointer;
+            transition: 0.3s;
+            width: 100%;
+            font-weight: 500;
+            letter-spacing: 0.5px;
+        }
+
+        .btn:hover {
+            background: #4f46e5;
+            transform: scale(1.03);
+        }
+
+        .loader {
+            margin-top: 15px;
+            display: none;
+        }
+
+        .result {
+            margin-top: 20px;
+            width: 100%;
+            text-align: left;
+            max-height: 300px;
+            overflow-y: auto;
+            font-size: 13px;
+            background: #1f2937;
+            padding: 15px;
+            border-radius: 10px;
+            color: #e5e7eb;
+        }
+
+        .highlight {
+            color: #6366f1;
+            font-weight: 500;
+        }
+
+        .tag {
+            display: inline-block;
+            padding: 5px 10px;
+            margin: 4px;
+            border-radius: 6px;
+            font-size: 12px;
+        }
+
+        .skill { background: #6366f1; }
+        .matched { background: green; }
+        .missing { background: red; }
+
+        .suggestion {
+            background: #374151;
+            padding: 8px;
+            margin: 6px 0;
+            border-radius: 6px;
+            font-size: 12px;
+        }
+
+    </style>
+</head>
+
+<body>
+
+<div class="card">
+    <h1>AI Resume Analyzer</h1>
+    <p>Upload your resume and compare with job description</p>
+
+    <label class="upload-area">
+        <span class="highlight">Click to upload</span> or drag your PDF
+        <input type="file" id="resume">
+    </label>
+
+    <textarea id="jobDesc" placeholder="Paste Job Description here..."></textarea>
+
+    <button class="btn" onclick="uploadResume()">Analyze Resume</button>
+
+    <div class="loader" id="loader">⏳ Processing...</div>
+
+    <div class="result" id="result"></div>
+</div>
+
+<script>
+async function uploadResume() {
+    const fileInput = document.getElementById("resume");
+    const loader = document.getElementById("loader");
+    const resultDiv = document.getElementById("result");
+    const jd = document.getElementById("jobDesc").value;
+
+    if (fileInput.files.length === 0) {
+        alert("Please upload a resume");
+        return;
+    }
+
+    const formData = new FormData();
+    formData.append("resume", fileInput.files[0]);
+    formData.append("job_description", jd);
+
+    loader.style.display = "block";
+    resultDiv.innerHTML = "";
+
+    try {
+        const response = await fetch("http://127.0.0.1:5000/upload", {
+            method: "POST",
+            body: formData
+        });
+
+        const data = await response.json();
+        loader.style.display = "none";
+
+        let skillsHTML = "";
+        let matchedHTML = "";
+        let missingHTML = "";
+        let suggestionsHTML = "";
+
+        // Skills
+        data.skills?.forEach(skill => {
+            skillsHTML += `<span class="tag skill">${skill}</span>`;
+        });
+
+        // Matched
+        data.matched?.forEach(skill => {
+            matchedHTML += `<span class="tag matched">${skill}</span>`;
+        });
+
+        // Missing
+        data.missing?.forEach(skill => {
+            missingHTML += `<span class="tag missing">${skill}</span>`;
+        });
+
+        // Suggestions
+        if (data.suggestions) {
+            suggestionsHTML = "<br><b>💡 Suggestions:</b><br>";
+            data.suggestions.forEach(s => {
+                suggestionsHTML += `<div class="suggestion">${s}</div>`;
+            });
+        }
+
+        resultDiv.innerHTML = `
+            <b>Match Score: ${data.score}%</b><br><br>
+
+            <b>Detected Skills:</b><br>${skillsHTML}<br><br>
+
+            <b>Matched Skills:</b><br>${matchedHTML}<br><br>
+
+            <b>Missing Skills:</b><br>${missingHTML}
+
+            ${suggestionsHTML}
+        `;
+
+    } catch (error) {
+        loader.style.display = "none";
+        resultDiv.innerHTML = "❌ Server Error";
+    }
+}
+</script>
+
+</body>
+</html>
