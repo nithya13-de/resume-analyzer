@@ -5,7 +5,6 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
 
-    <!-- Font -->
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;600&display=swap" rel="stylesheet">
 
     <style>
@@ -26,21 +25,9 @@
             border-radius: 16px;
             width: 450px;
             box-shadow: 0 20px 40px rgba(0,0,0,0.4);
-
             display: flex;
             flex-direction: column;
             align-items: center;
-        }
-
-        h1 {
-            margin-bottom: 10px;
-            font-weight: 600;
-        }
-
-        p {
-            color: #9ca3af;
-            font-size: 14px;
-            text-align: center;
         }
 
         .upload-area {
@@ -54,14 +41,13 @@
             text-align: center;
         }
 
-        .upload-area:hover {
+        .upload-area.dragover {
             border-color: #6366f1;
             background: #1f2937;
+            transform: scale(1.02);
         }
 
-        input {
-            display: none;
-        }
+        input { display: none; }
 
         textarea {
             width: 100%;
@@ -71,9 +57,6 @@
             border: none;
             background: #1f2937;
             color: white;
-            resize: none;
-            height: 80px;
-            font-size: 13px;
         }
 
         .btn {
@@ -83,48 +66,65 @@
             padding: 12px;
             border-radius: 8px;
             color: white;
-            font-size: 15px;
-            cursor: pointer;
-            transition: 0.3s;
             width: 100%;
-            font-weight: 500;
-            letter-spacing: 0.5px;
-        }
-
-        .btn:hover {
-            background: #4f46e5;
-            transform: scale(1.03);
+            cursor: pointer;
         }
 
         .loader {
-            margin-top: 15px;
             display: none;
+            text-align: center;
+            margin-top: 15px;
+        }
+
+        .spinner {
+            border: 4px solid #374151;
+            border-top: 4px solid #6366f1;
+            border-radius: 50%;
+            width: 30px;
+            height: 30px;
+            animation: spin 1s linear infinite;
+            margin: auto;
+        }
+
+        @keyframes spin {
+            100% { transform: rotate(360deg); }
+        }
+
+        .progress-container {
+            width: 100%;
+            background: #374151;
+            border-radius: 10px;
+            margin-top: 10px;
+            overflow: hidden;
+            display: none;
+        }
+
+        .progress-bar {
+            height: 8px;
+            width: 0%;
+            background: #6366f1;
+            transition: width 0.3s;
+        }
+
+        #fileName {
+            margin-top: 10px;
+            font-size: 12px;
+            color: #9ca3af;
         }
 
         .result {
             margin-top: 20px;
             width: 100%;
-            text-align: left;
-            max-height: 300px;
-            overflow-y: auto;
-            font-size: 13px;
             background: #1f2937;
             padding: 15px;
             border-radius: 10px;
-            color: #e5e7eb;
-        }
-
-        .highlight {
-            color: #6366f1;
-            font-weight: 500;
         }
 
         .tag {
-            display: inline-block;
             padding: 5px 10px;
             margin: 4px;
             border-radius: 6px;
-            font-size: 12px;
+            display: inline-block;
         }
 
         .skill { background: #6366f1; }
@@ -133,101 +133,133 @@
 
         .suggestion {
             background: #374151;
-            padding: 8px;
-            margin: 6px 0;
+            padding: 10px;
+            margin-top: 10px;
             border-radius: 6px;
-            font-size: 12px;
+            line-height: 1.5;
         }
-
     </style>
 </head>
 
 <body>
 
 <div class="card">
-    <h1>AI Resume Analyzer</h1>
-    <p>Upload your resume and compare with job description</p>
 
-    <label class="upload-area">
-        <span class="highlight">Click to upload</span> or drag your PDF
+    <h2>AI Resume Analyzer</h2>
+
+    <label class="upload-area" id="uploadArea">
+        Drag & Drop or Click to Upload
         <input type="file" id="resume">
     </label>
 
-    <textarea id="jobDesc" placeholder="Paste Job Description here..."></textarea>
+    <p id="fileName"></p>
+
+    <textarea id="jobDesc" placeholder="Paste Job Description..."></textarea>
 
     <button class="btn" onclick="uploadResume()">Analyze Resume</button>
 
-    <div class="loader" id="loader">⏳ Processing...</div>
+    <div class="loader" id="loader">
+        <div class="spinner"></div>
+        <p>Analyzing...</p>
+    </div>
 
-    <div class="result" id="result"></div>
+    <div class="progress-container" id="progressContainer">
+        <div class="progress-bar" id="progressBar"></div>
+    </div>
+
+    <div id="result" class="result"></div>
+
 </div>
 
 <script>
+const fileInput = document.getElementById("resume");
+const fileNameDisplay = document.getElementById("fileName");
+const uploadArea = document.getElementById("uploadArea");
+
+// File name
+fileInput.addEventListener("change", () => {
+    if (fileInput.files.length > 0) {
+        fileNameDisplay.innerText = fileInput.files[0].name;
+    }
+});
+
+// Drag & Drop
+uploadArea.addEventListener("dragover", (e) => {
+    e.preventDefault();
+    uploadArea.classList.add("dragover");
+});
+
+uploadArea.addEventListener("dragleave", () => {
+    uploadArea.classList.remove("dragover");
+});
+
+uploadArea.addEventListener("drop", (e) => {
+    e.preventDefault();
+    uploadArea.classList.remove("dragover");
+
+    fileInput.files = e.dataTransfer.files;
+    fileNameDisplay.innerText = fileInput.files[0].name;
+});
+
 async function uploadResume() {
-    const fileInput = document.getElementById("resume");
     const loader = document.getElementById("loader");
     const resultDiv = document.getElementById("result");
-    const jd = document.getElementById("jobDesc").value;
+    const progressBar = document.getElementById("progressBar");
+    const progressContainer = document.getElementById("progressContainer");
 
     if (fileInput.files.length === 0) {
-        alert("Please upload a resume");
+        alert("Upload a resume");
         return;
     }
 
+    loader.style.display = "block";
+    progressContainer.style.display = "block";
+    progressBar.style.width = "0%";
+
+    let progress = 0;
+    const interval = setInterval(() => {
+        progress += 10;
+        progressBar.style.width = progress + "%";
+        if (progress >= 90) clearInterval(interval);
+    }, 200);
+
     const formData = new FormData();
     formData.append("resume", fileInput.files[0]);
-    formData.append("job_description", jd);
-
-    loader.style.display = "block";
-    resultDiv.innerHTML = "";
+    formData.append("job_description", document.getElementById("jobDesc").value);
 
     try {
-        const response = await fetch("http://127.0.0.1:5000/upload", {
+        const response = await fetch("https://resume-analyzer-bahs.onrender.com/upload", {
             method: "POST",
             body: formData
         });
 
         const data = await response.json();
+
+        progressBar.style.width = "100%";
         loader.style.display = "none";
 
-        let skillsHTML = "";
-        let matchedHTML = "";
-        let missingHTML = "";
-        let suggestionsHTML = "";
+        let aiHTML = "";
 
-        // Skills
-        data.skills?.forEach(skill => {
-            skillsHTML += `<span class="tag skill">${skill}</span>`;
-        });
-
-        // Matched
-        data.matched?.forEach(skill => {
-            matchedHTML += `<span class="tag matched">${skill}</span>`;
-        });
-
-        // Missing
-        data.missing?.forEach(skill => {
-            missingHTML += `<span class="tag missing">${skill}</span>`;
-        });
-
-        // Suggestions
-        if (data.suggestions) {
-            suggestionsHTML = "<br><b>💡 Suggestions:</b><br>";
-            data.suggestions.forEach(s => {
-                suggestionsHTML += `<div class="suggestion">${s}</div>`;
-            });
+        if (data.ai_result && !data.ai_result.includes("not working")) {
+            aiHTML = `
+                <br><b>🤖 AI Analysis:</b>
+                <div class="suggestion">${data.ai_result.replace(/\n/g, "<br>")}</div>
+            `;
         }
 
         resultDiv.innerHTML = `
-            <b>Match Score: ${data.score}%</b><br><br>
+            <b>Match Score:</b> ${data.score}%<br><br>
 
-            <b>Detected Skills:</b><br>${skillsHTML}<br><br>
+            <b>Skills:</b><br>
+            ${data.skills.map(s => `<span class="tag skill">${s}</span>`).join("")}<br><br>
 
-            <b>Matched Skills:</b><br>${matchedHTML}<br><br>
+            <b>Matched Skills:</b><br>
+            ${data.matched.map(s => `<span class="tag matched">${s}</span>`).join("")}<br><br>
 
-            <b>Missing Skills:</b><br>${missingHTML}
+            <b>Missing Skills:</b><br>
+            ${data.missing.map(s => `<span class="tag missing">${s}</span>`).join("")}
 
-            ${suggestionsHTML}
+            ${aiHTML}
         `;
 
     } catch (error) {
